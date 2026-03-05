@@ -22,7 +22,7 @@ if (!env.HF_TOKEN) {
 	console.warn("Set HF_TOKEN in the env to run the tests for better rate limits");
 }
 
-describe.skip("InferenceClient", () => {
+describe("InferenceClient", () => {
 	// Individual tests can be ran without providing an api key, however running all tests without an api key will result in rate limiting error.
 
 	describe("backward compatibility", () => {
@@ -2722,6 +2722,119 @@ describe.skip("InferenceClient", () => {
 				expect(fullResponse).toBeTruthy();
 				expect(fullResponse.length).toBeGreaterThan(0);
 				expect(fullResponse).toMatch(/1.*2.*3/);
+			});
+		},
+		TIMEOUT,
+	);
+
+	describe.only.concurrent(
+		"AkashML",
+		() => {
+			const client = new InferenceClient(env.HF_AKASHML_KEY ?? "dummy");
+
+			HARDCODED_MODEL_INFERENCE_MAPPING["akashml"] = {
+				"meta-llama/Llama-3.3-70B-Instruct": {
+					provider: "akashml",
+					hfModelId: "meta-llama/Llama-3.3-70B-Instruct",
+					providerId: "meta-llama/Llama-3.3-70B-Instruct",
+					status: "live",
+					task: "conversational",
+				},
+				"deepseek-ai/DeepSeek-V3.2": {
+					provider: "akashml",
+					hfModelId: "deepseek-ai/DeepSeek-V3.2",
+					providerId: "deepseek-ai/DeepSeek-V3.2",
+					status: "live",
+					task: "conversational",
+				},
+			};
+
+			it("chatCompletion - Llama", async () => {
+				const res = await client.chatCompletion({
+					model: "meta-llama/Llama-3.3-70B-Instruct",
+					provider: "akashml",
+					messages: [{ role: "user", content: "Complete this sentence with words, one plus one is equal " }],
+				});
+				if (res.choices && res.choices.length > 0) {
+					const completion = res.choices[0].message?.content;
+					expect(completion).toMatch(/(two|2)/i);
+				}
+			});
+
+			it("chatCompletion - DeepSeek", async () => {
+				const res = await client.chatCompletion({
+					model: "deepseek-ai/DeepSeek-V3.2",
+					provider: "akashml",
+					messages: [{ role: "user", content: "Complete this sentence with words, one plus one is equal " }],
+				});
+				if (res.choices && res.choices.length > 0) {
+					const completion = res.choices[0].message?.content;
+					expect(completion).toMatch(/(two|2)/i);
+				}
+			});
+
+			it("chatCompletion stream - Llama", async () => {
+				const stream = client.chatCompletionStream({
+					model: "meta-llama/Llama-3.3-70B-Instruct",
+					provider: "akashml",
+					messages: [{ role: "user", content: "Say this is a test" }],
+					stream: true,
+				}) as AsyncGenerator<ChatCompletionStreamOutput>;
+
+				let fullResponse = "";
+				for await (const chunk of stream) {
+					if (chunk.choices && chunk.choices.length > 0) {
+						const content = chunk.choices[0].delta?.content;
+						if (content) {
+							fullResponse += content;
+						}
+					}
+				}
+
+				expect(fullResponse).toBeTruthy();
+				expect(fullResponse.length).toBeGreaterThan(0);
+			});
+
+			it("chatCompletion stream - DeepSeek", async () => {
+				const stream = client.chatCompletionStream({
+					model: "deepseek-ai/DeepSeek-V3.2",
+					provider: "akashml",
+					messages: [{ role: "user", content: "Say this is a test" }],
+					stream: true,
+				}) as AsyncGenerator<ChatCompletionStreamOutput>;
+
+				let fullResponse = "";
+				for await (const chunk of stream) {
+					if (chunk.choices && chunk.choices.length > 0) {
+						const content = chunk.choices[0].delta?.content;
+						if (content) {
+							fullResponse += content;
+						}
+					}
+				}
+
+				expect(fullResponse).toBeTruthy();
+				expect(fullResponse.length).toBeGreaterThan(0);
+			});
+
+			it("textGeneration - Llama", async () => {
+				const res = await client.textGeneration({
+					model: "meta-llama/Llama-3.3-70B-Instruct",
+					provider: "akashml",
+					inputs: "Paris is",
+					parameters: { max_new_tokens: 10 },
+				});
+				expect(res.generated_text).toBeTruthy();
+			});
+
+			it("textGeneration - DeepSeek", async () => {
+				const res = await client.textGeneration({
+					model: "deepseek-ai/DeepSeek-V3.2",
+					provider: "akashml",
+					inputs: "Paris is",
+					parameters: { max_new_tokens: 10 },
+				});
+				expect(res.generated_text).toBeTruthy();
 			});
 		},
 		TIMEOUT,
